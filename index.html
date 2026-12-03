@@ -634,7 +634,7 @@ body{background:#121212;color:var(--text);letter-spacing:.005em}
     <div class="brand"><img class="brand-logo" src="" data-logo alt="Evolution Power"><div><h1>EVOLUTION POWER</h1><small>Nutrition · Training · Performance</small></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="sidebar-card"><h3>Respaldo</h3><p style="margin-bottom:10px">Tus datos están en la nube. Si quieres, descarga una copia extra.</p>
-      <div class="actions"><button class="btn sm secondary" onclick="backup()">Descargar</button><button class="btn sm ghost" onclick="openRecovery()">Restaurar</button></div></div>
+      <div class="actions"><button class="btn sm secondary" onclick="backup()">Descargar</button><button class="btn sm ghost" onclick="openRecovery()">Restaurar</button></div><button class="btn sm ghost" type="button" style="margin-top:8px;width:100%" onclick="$('import-file').click()">Importar alumnos</button><input type="file" id="import-file" accept=".json,application/json" class="hide" onchange="if(this.files[0])importStudents(this.files[0]);this.value=''"></div>
     <div class="sidebar-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px"><span class="cloud-badge" data-cloud>☁️</span><button class="btn sm ghost" type="button" onclick="CLOUD.session?logout():showLogin()" title="Sesión"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/></svg></button></div>
     <div class="sidebar-foot">Evolution Power · Laguna Verde / Valparaíso</div>
   </aside>
@@ -689,7 +689,7 @@ body{background:#121212;color:var(--text);letter-spacing:.005em}
       <div class="photo-banner alumnos no-print"><div class="photo-copy"><div class="eyebrow">Evolution Power · Laguna Verde</div><h3>TU COMUNIDAD, TU FUERZA</h3><p>Cada atleta tiene una historia. Registra sus objetivos y lleva su evolución al siguiente nivel.</p></div></div>
       <div class="card sl-head">
         <div class="rowhead" style="margin-bottom:10px"><div><h3>Alumnos <span class="tag gold" id="student-count" style="vertical-align:middle;margin-left:6px">0</span></h3><p class="desc" style="margin:0">Toca una tarjeta para abrir la ficha completa.</p></div>
-          <div class="actions"><button class="btn primary" type="button" onclick="newStudent()">Nuevo alumno</button><button class="btn secondary sm" type="button" onclick="pollSignatures(true)">Firmas</button><button class="btn secondary sm" type="button" onclick="openMerge()">Unificar</button><button class="btn secondary sm" type="button" onclick="openTrash()">Papelera</button></div></div>
+          <div class="actions"><button class="btn primary" type="button" onclick="newStudent()">Nuevo alumno</button><button class="btn secondary sm" type="button" onclick="pollSignatures(true)">Firmas</button><button class="btn secondary sm" type="button" onclick="openMerge()">Unificar</button><button class="btn secondary sm" type="button" onclick="openTrash()">Papelera</button><button class="btn secondary sm" type="button" onclick="$('import-file').click()">Importar</button></div></div>
         <div id="dup-banner"></div>
         <div class="sl-tools">
           <div class="search ssearch" style="margin:0"><input id="student-search" autocomplete="off" placeholder="Buscar por nombre, RUT, teléfono u objetivo..." role="combobox" aria-expanded="false" aria-controls="student-suggest"><div class="suggest hide" id="student-suggest" role="listbox"></div></div>
@@ -710,6 +710,8 @@ body{background:#121212;color:var(--text);letter-spacing:.005em}
               <div class="field"><label>Sexo</label><select name="sexo"><option value="">Sin indicar</option><option>Masculino</option><option>Femenino</option></select></div>
               <div class="field"><label>Teléfono</label><input name="telefono" type="tel" placeholder="+56 9..."></div>
               <div class="field"><label>Correo</label><input name="correo" type="email" placeholder="correo@ejemplo.com"></div>
+              <div class="field"><label>Fecha de nacimiento</label><input name="fechaNacimiento" type="date"></div>
+              <div class="field"><label>Contacto de emergencia</label><input name="contactoEmergencia" placeholder="Ej. Madre 9 1234 5678"></div>
               <div class="field full tutor-box hide" id="tutor-box">
                 <div class="tutor-head"><b>Menor de edad · datos del tutor legal</b><span>El tutor firma el consentimiento en representación del alumno. Los links de firma se envían a su teléfono o correo.</span></div>
                 <div class="fieldgrid two">
@@ -3691,6 +3693,7 @@ function sigPairHTML(c,s,g,gsig,cls){
 function loadGymForm(){const g=gym();document.querySelectorAll('[data-gym]').forEach(i=>i.value=g[i.dataset.gym]||'');renderGymSig();}
 function saveGym(){const g={};document.querySelectorAll('[data-gym]').forEach(i=>g[i.dataset.gym]=i.value.trim());if(!g.texto)g.texto=DEFAULT_CONSENT;if(!g.nombre)g.nombre='Evolution Power';state.config.gym=g;persist();renderConsentPanel();toast('✅ Datos del gimnasio guardados');}
 function resetConsentText(){if(!confirm('¿Volver al texto predeterminado del consentimiento?'))return;document.querySelector('[data-gym=texto]').value=DEFAULT_CONSENT;saveGym();}
+function ageFrom(d){if(!d)return null;const b=new Date(d+'T12:00:00'),n=new Date();if(isNaN(b))return null;let a=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))a--;return a>=0&&a<120?a:null;}
 const isMinor=s=>{const e=parseInt(s?.edad,10);return e>0&&e<18;};
 function updateTutorBox(){const f=$('student-form');if(!f)return;const m=isMinor({edad:f.elements.edad.value});$('tutor-box').classList.toggle('hide',!m);}
 const TUTOR_CLAUSE=`AUTORIZACIÓN DEL TUTOR LEGAL
@@ -3724,6 +3727,7 @@ const siteURL=()=>location.origin+location.pathname;
 /* --- firma: trazos --- */
 function sigToPNG(strokes,w=600,h=210){
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);
+  if(typeof strokes==='string'){x.fillStyle='#0d1b3e';x.font=`italic 600 ${Math.round(h*.13)}px Georgia,serif`;x.textAlign='center';x.fillText('Firmado en papel',w/2,h*.48);x.font=`${Math.round(h*.085)}px sans-serif`;x.fillStyle='#666';x.fillText('ficha física archivada en el gimnasio',w/2,h*.66);return c.toDataURL('image/png');}
   x.strokeStyle='#0d1b3e';x.lineWidth=3.2;x.lineCap='round';x.lineJoin='round';
   (strokes||[]).forEach(st=>{if(!st.length)return;x.beginPath();x.moveTo(st[0][0]*w/1000,st[0][1]*h/350);if(st.length===1)x.lineTo(st[0][0]*w/1000+.5,st[0][1]*h/350+.5);st.forEach(([a,b])=>x.lineTo(a*w/1000,b*h/350));x.stroke();});
   return c.toDataURL('image/png');
@@ -3747,7 +3751,7 @@ async function signCode(o){
   catch(e){let h=0;for(const ch of txt)h=(h*31+ch.charCodeAt(0))|0;return 'EP-'+(h>>>0).toString(16).toUpperCase().padStart(8,'0');}
 }
 function qrDataURL(text,cell=4){const q=qrcode(0,'M');q.addData(text);q.make();return q.createDataURL(cell,2);}
-function verifyText(c,g){return `${g.nombre||'Evolution Power'} · Consentimiento firmado\nAlumno: ${c.name}\nRUT: ${c.rut||'—'}\nFecha: ${new Date(c.at).toLocaleString('es-CL')}\nFirma: ${c.method==='remoto'?'remota (QR/correo)':'presencial'}\nCódigo: ${c.code}`;}
+function verifyText(c,g){return `${g.nombre||'Evolution Power'} · Consentimiento firmado\nAlumno: ${c.name}\nRUT: ${c.rut||'—'}\nFecha: ${new Date(c.at).toLocaleString('es-CL')}\nFirma: ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'remota (QR/correo)':'presencial'}\nCódigo: ${c.code}`;}
 
 /* --- panel en ficha --- */
 function formStudent(){const f=$('student-form');const d=Object.fromEntries(new FormData(f).entries());const saved=state.students.find(x=>x.id===d.id);return {...(saved||{}),...d};}
@@ -3757,10 +3761,11 @@ function renderConsentPanel(){
   updateTutorBox();$('consent-preview').textContent=c?.text||consentFor(g.texto,s,g);
   $('consent-status').innerHTML=c?`<span class="tag">✓ Firmado ${new Date(c.at).toLocaleDateString('es-CL')}</span>`:s.consentSent?`<span class="tag gold">📧 Enviado · pendiente</span>`:'<span class="tag red">Pendiente de firma</span>';
   const dates=`<div class="small-note" style="margin-top:8px">📅 Fecha de registro: <b style="color:#fff">${s.fechaRegistro?fdate(s.fechaRegistro):'se asigna al guardar'}</b> · Fecha de firma: <b style="color:#fff">${c?new Date(c.at).toLocaleDateString('es-CL'):'pendiente'}</b></div>`;
-  $('consent-sig-view').innerHTML=dates+sigPairHTML(c,s,g,gymSigURL())+(c?`<div class="small-note" style="margin-top:6px">Código: <b style="color:#e8c25a">${esc(c.code)}</b> · ${c.method==='remoto'?'firma remota':'firma presencial'}${(c.edits||[]).length?` · RUT corregido el ${new Date(c.edits[c.edits.length-1].at).toLocaleDateString('es-CL')}`:''}</div><div class="actions" style="margin-top:8px"><button class="btn sm secondary" type="button" onclick="fixConsentRut($('student-form').elements.id.value)">Corregir RUT</button><button class="btn sm danger" type="button" onclick="clearConsent()">Eliminar firma</button></div>`:'');
-  if(false)$('consent-sig-view').innerHTML=c?`<div class="verify" style="margin-top:6px"><img class="sig-img" style="width:180px;height:auto" src="${sigToPNG(c.sig,450,158)}" alt="Firma"><div class="small-note">Firmado por <b style="color:#fff">${esc(c.name)}</b>${c.rut?' · '+esc(c.rut):''}<br>${new Date(c.at).toLocaleString('es-CL')} · ${c.method==='remoto'?'firma remota':'firma presencial'}<br>Código: <b style="color:#e8c25a">${esc(c.code)}</b> <button class="btn sm danger" type="button" style="margin-left:6px" onclick="clearConsent()">Anular firma</button></div></div>`:'';
+  $('consent-sig-view').innerHTML=dates+sigPairHTML(c,s,g,gymSigURL())+(c?`<div class="small-note" style="margin-top:6px">Código: <b style="color:#e8c25a">${esc(c.code)}</b> · ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'firma remota':'firma presencial'}${(c.edits||[]).length?` · RUT corregido el ${new Date(c.edits[c.edits.length-1].at).toLocaleDateString('es-CL')}`:''}</div><div class="actions" style="margin-top:8px"><button class="btn sm secondary" type="button" onclick="fixConsentRut($('student-form').elements.id.value)">Corregir RUT</button><button class="btn sm danger" type="button" onclick="clearConsent()">Eliminar firma</button></div>`:'');
+  if(false)$('consent-sig-view').innerHTML=c?`<div class="verify" style="margin-top:6px"><img class="sig-img" style="width:180px;height:auto" src="${sigToPNG(c.sig,450,158)}" alt="Firma"><div class="small-note">Firmado por <b style="color:#fff">${esc(c.name)}</b>${c.rut?' · '+esc(c.rut):''}<br>${new Date(c.at).toLocaleString('es-CL')} · ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'firma remota':'firma presencial'}<br>Código: <b style="color:#e8c25a">${esc(c.code)}</b> <button class="btn sm danger" type="button" style="margin-left:6px" onclick="clearConsent()">Anular firma</button></div></div>`:'';
 }
 $('student-form').elements.edad.addEventListener('input',updateTutorBox);
+$('student-form').elements.fechaNacimiento.addEventListener('change',e=>{const a=ageFrom(e.target.value);if(a!=null){$('student-form').elements.edad.value=a;updateTutorBox();}});
 $('student-form').addEventListener('input',()=>{clearTimeout(window._cpt);window._cpt=setTimeout(renderConsentPanel,250);});
 function saveStudentKeep(){
   const f=$('student-form');const d=Object.fromEntries(new FormData(f).entries());d.nombre=(d.nombre||'').trim();
@@ -3936,7 +3941,7 @@ function renderFirmas(){
   $('cf-list').innerHTML=list.length?list.map(s=>{const c=s.consent,id=esc(s.id);
     if(c)return `<div class="cf-card ok"><div class="cf-top"><div><b>${esc(c.name)}</b><div class="small-note">RUT ${esc(c.rut||s.rut||'—')}</div></div><span class="tag">✓ Firmado</span></div>
       <div class="cf-sigs"><div><img src="${sigToPNG(c.sig,420,147)}" alt="Firma alumno"><small>Alumno</small></div><div>${gsig?`<img src="${gsig}" alt="Firma gimnasio">`:'<span style="color:#bbb;font-size:11px">Sin firma</span>'}<small>${esc(g.responsable||'Gimnasio')}</small></div></div>
-      <div class="cf-meta">📅 ${new Date(c.at).toLocaleString('es-CL')} · ${c.method==='remoto'?'📱 Remota':'✍️ Presencial'}<br>Registro: ${s.fechaRegistro?fdate(s.fechaRegistro):'—'} · Código <b>${esc(c.code)}</b></div>
+      <div class="cf-meta">📅 ${new Date(c.at).toLocaleString('es-CL')} · ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'📱 Remota':'✍️ Presencial'}<br>Registro: ${s.fechaRegistro?fdate(s.fechaRegistro):'—'} · Código <b>${esc(c.code)}</b></div>
       <div class="actions"><button class="btn sm secondary" type="button" onclick="viewConsent('${id}')">Ver</button><button class="btn sm primary" type="button" onclick="downloadPDF('${id}','consentimiento',null,this)">PDF</button><button class="btn sm secondary" type="button" onclick="fixConsentRut('${id}')">Corregir RUT</button><button class="btn sm danger" type="button" onclick="deleteConsent('${id}')">Eliminar firma</button></div></div>`;
     return `<div class="cf-card"><div class="cf-top"><div><b>${esc(s.nombre)}</b><div class="small-note">RUT ${esc(s.rut||'—')}${s.correo?' · '+esc(s.correo):''}</div></div>${s.consentSent?'<span class="tag gold">📧 Enviado</span>':'<span class="tag red">Pendiente</span>'}</div>
       <div class="cf-meta">${s.consentSent?'Link enviado el '+new Date(s.consentSent).toLocaleString('es-CL'):'Aún no se ha enviado el consentimiento.'}</div>
@@ -3993,6 +3998,23 @@ function resolveOldDups(){
     if(!s.consent||String(n.c.at||'')>String(s.consent.at||'')){if(s.consent)s.consentHistory=[{...s.consent,replacedAt:new Date().toISOString()},...(s.consentHistory||[])].slice(0,5);s.consent=n.c;}
     n.resolved='Se conservó la firma más reciente';n.read=true;ch=true;});
   if(ch)persist();
+}
+function normRut(r){return String(r||'').toUpperCase().replace(/[^0-9K]/g,'');}
+async function importStudents(file){
+  let o;try{o=JSON.parse(await file.text());}catch(e){toast('El archivo no se pudo leer');return;}
+  if(o?.tipo!=='ep-importar'||!Array.isArray(o.alumnos)){toast('Este archivo no es una importación de alumnos. Para respaldos completos usa Restaurar.');return;}
+  let nuevos=0,act=0,evs=0;const nombres=[];
+  o.alumnos.forEach(a=>{
+    const st={...a};delete st.evaluaciones;delete st.firma;
+    let s=state.students.find(x=>(st.rut&&normRut(x.rut)===normRut(st.rut))||normName(x.nombre)===normName(st.nombre));
+    if(s){Object.entries(st).forEach(([k,v])=>{if(v!==''&&v!=null&&(s[k]==null||s[k]===''||k==='rut'))s[k]=v;});act++;}
+    else{s={...st,id:uid(),fechaRegistro:st.fechaRegistro||today()};state.students.push(s);nuevos++;}
+    nombres.push(s.nombre);
+    (a.evaluaciones||[]).forEach(e=>{if(!state.evals.some(x=>x.studentId===s.id&&x.fecha===e.fecha&&String(x.peso)===String(e.peso))){state.evals.push({...e,id:uid(),studentId:s.id});evs++;}});
+    if(a.firma&&!s.consent){const g=gym();s.consent={name:a.firma.nombre||s.nombre,rut:a.firma.rut||s.rut||'',at:a.firma.fecha,sig:'papel',code:'PAPEL-'+normRut(s.rut||s.nombre).slice(-6),method:'papel',tutor:!!a.firma.tutor,text:consentFor(g.texto,s,g,new Date(a.firma.fecha).toLocaleDateString('es-CL'))};}
+  });
+  persist();toast(`✅ ${nuevos} alumno(s) nuevo(s), ${act} actualizado(s), ${evs} evaluación(es)`);
+  addNotif({type:'presencial',title:'Importación de alumnos',text:`${nuevos} nuevos, ${act} actualizados, ${evs} evaluaciones: ${nombres.join(', ')}`,read:true});persist();
 }
 function clearConsent(){const id=$('student-form').elements.id.value;if(id)return deleteConsent(id);}
 function clearConsentOld(){const id=$('student-form').elements.id.value;if(!id||!confirm('¿Anular la firma de este consentimiento? Tendrá que firmarse de nuevo.'))return;const s=state.students.find(x=>x.id===id);delete s.consent;persist();renderConsentPanel();toast('Firma anulada');}
@@ -4182,7 +4204,7 @@ function consentBody(s,g,c,gsig){
       <div class="report-box" style="white-space:normal;background:#fff;border:1px solid #ddd;min-height:130px;display:flex;flex-direction:column;justify-content:flex-end">${c?`<img src="${sigToPNG(c.sig)}" style="width:100%;max-width:300px;max-height:95px;object-fit:contain;display:block;margin:0 auto">`:''}<div style="border-top:1px solid #333;margin-top:4px;padding-top:4px">${(()=>{const tu=c?c.tutor:isMinor(s);return `<b style="margin:0">${esc(c?.name||(tu?s.tutorNombre:s.nombre)||'')}</b>RUT ${esc(c?.rut||(tu?s.tutorRut:s.rut)||'____________')}<br><span style="color:#666">${tu?'Firma del tutor legal, en representación de '+esc(s.nombre):'Firma del alumno'}</span>`;})()}</div></div>
       <div class="report-box" style="white-space:normal;background:#fff;border:1px solid #ddd;min-height:130px;display:flex;flex-direction:column;justify-content:flex-end">${gsig?`<img src="${gsig}" style="width:100%;max-width:300px;max-height:95px;object-fit:contain;display:block;margin:0 auto">`:''}<div style="border-top:1px solid #333;margin-top:4px;padding-top:4px"><b style="margin:0">${esc(g.responsable||g.nombre)}</b>${esc(g.nombre)}${g.rut?' · '+esc(g.rut):''}<br><span style="color:#666">Firma del gimnasio</span></div></div>
     </div>
-    ${c?`<div class="report-box" style="white-space:normal;display:flex;gap:12px;align-items:center;margin-top:4px"><img src="${qrDataURL(verifyText(c,g),3)}" style="width:100px;height:100px;image-rendering:pixelated;flex:none"><div><b>Firma electrónica simple · verificación</b>${c.method==='remoto'?'Firmado a distancia (link/QR)':'Firmado en forma presencial'} el ${new Date(c.at).toLocaleString('es-CL')}<br>Código: <b style="display:inline">${esc(c.code)}</b>${(c.edits||[]).length?`<br>RUT corregido por el gimnasio el ${new Date(c.edits[c.edits.length-1].at).toLocaleDateString('es-CL')} (antes: ${esc(c.edits[0].de||'vacío')})`:''}</div></div>`:''}`;
+    ${c?`<div class="report-box" style="white-space:normal;display:flex;gap:12px;align-items:center;margin-top:4px"><img src="${qrDataURL(verifyText(c,g),3)}" style="width:100px;height:100px;image-rendering:pixelated;flex:none"><div><b>Firma electrónica simple · verificación</b>${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'Firmado a distancia (link/QR)':'Firmado en forma presencial'} el ${new Date(c.at).toLocaleString('es-CL')}<br>Código: <b style="display:inline">${esc(c.code)}</b>${(c.edits||[]).length?`<br>RUT corregido por el gimnasio el ${new Date(c.edits[c.edits.length-1].at).toLocaleDateString('es-CL')} (antes: ${esc(c.edits[0].de||'vacío')})`:''}</div></div>`:''}`;
 }
 async function consentPDF(c,s,g,btn){
   const label=btn.innerHTML;btn.disabled=true;btn.innerHTML='⏳ Generando…';
