@@ -904,7 +904,7 @@ html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);c
               <div class="field"><label>Objetivo</label><select name="objetivo"><option>Bajar grasa</option><option>Ganar masa muscular</option><option>Mejorar rendimiento</option><option>Mantención</option><option>Recomposición corporal</option></select></div>
               <div class="field"><label>Frecuencia de entrenamiento</label><select name="frecuencia"><option>2 veces/semana</option><option>3 veces/semana</option><option>4 veces/semana</option><option>5 veces/semana</option><option>6 veces/semana</option></select></div>
               <div class="field full form-sub"><b>Plan y pagos</b><span>Se usa en Finanzas para las fechas de pago y alertas.</span></div>
-              <div class="field"><label>Estado</label><select name="estado"><option>Activo</option><option>Inactivo</option></select></div>
+              <div class="field"><label>Estado</label><select name="estado"><option>Activo</option><option>Inactivo</option><option value="Dueño">Dueño / staff (sin cobro)</option></select></div>
               <div class="field"><label>Plan</label><select name="plan"><option>Mensual</option><option>Trimestral</option><option>Semestral</option><option>Anual</option></select></div>
               <div class="field"><label>Valor del plan ($)</label><input name="valorPlan" type="number" inputmode="numeric" min="0" step="500" placeholder="25000 (valor general)"></div>
               <div class="field"><label>¿Paga personalizado?</label><select name="personalizado"><option>No</option><option>Sí</option></select></div>
@@ -3984,7 +3984,8 @@ function renderConsentPanel(){
   if(false)$('consent-sig-view').innerHTML=c?`<div class="verify" style="margin-top:6px"><img class="sig-img" style="width:180px;height:auto" src="${sigToPNG(c.sig,450,158)}" alt="Firma"><div class="small-note">Firmado por <b style="color:#fff">${esc(c.name)}</b>${c.rut?' · '+esc(c.rut):''}<br>${new Date(c.at).toLocaleString('es-CL')} · ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'firma remota':'firma presencial'}<br>Código: <b style="color:#e8c25a">${esc(c.code)}</b> <button class="btn sm danger" type="button" style="margin-left:6px" onclick="clearConsent()">Anular firma</button></div></div>`:'';
 }
 $('student-form').elements.edad.addEventListener('input',updateTutorBox);
-function updatePersBox(){const f=$('student-form');$('pers-f').classList.toggle('hide',f.elements.personalizado.value!=='Sí');}
+function updatePersBox(){const f=$('student-form');const own=f.elements.estado.value==='Dueño';['plan','valorPlan','personalizado','diaPago','fechaInicio'].forEach(k=>f.elements[k]?.closest('.field')?.classList.toggle('hide',own));$('pers-f').classList.toggle('hide',own||f.elements.personalizado.value!=='Sí');}
+$('student-form').elements.estado.addEventListener('change',updatePersBox);
 $('student-form').elements.personalizado.addEventListener('change',updatePersBox);
 $('student-form').elements.fechaNacimiento.addEventListener('change',e=>{const a=ageFrom(e.target.value);if(a!=null){$('student-form').elements.edad.value=a;updateTutorBox();}});
 $('student-form').addEventListener('input',()=>{clearTimeout(window._cpt);window._cpt=setTimeout(renderConsentPanel,250);});
@@ -5273,6 +5274,7 @@ const daysBetween=(a,b)=>Math.round((pdate(b)-pdate(a))/864e5);
 function paysOf(sid){return (state.payments||[]).filter(p=>p.studentId===sid).sort((a,b)=>String(a.cubre||a.fecha).localeCompare(String(b.cubre||b.fecha)));}
 function payDay(s){const d=parseInt(s.diaPago,10);if(d>=1&&d<=31)return d;const base=s.fechaInicio||s.fechaRegistro;return base?pdate(base).getDate():1;}
 function precios(){const p=state.config.precios||{};return {base:p.base===undefined?25000:num(p.base),personalizado:p.personalizado===undefined||p.personalizado===''?30000:num(p.personalizado)};}
+function isOwner(s){return s.estado==='Dueño';}
 function hasPers(s){return s.personalizado==='Sí';}
 function persVal(s){return hasPers(s)?(num(s.valorPersonalizado)||precios().personalizado):0;}
 function planVal(s){return num(s.valorPlan)||precios().base;}
@@ -5290,7 +5292,9 @@ function finInfo(s){
 const FIN_LBL={atrasado:['Atrasado','red'],porvencer:['Por vencer','gold'],aldia:['Al día',''],inactivo:['Inactivo','mute'],sinplan:['Sin plan','mute']};
 function finTag(i){const [l,c]=FIN_LBL[i.st];const extra=i.st==='atrasado'?` · ${-i.diff} día${i.diff===-1?'':'s'}`:i.st==='porvencer'?(i.diff===0?' · hoy':` · en ${i.diff} día${i.diff===1?'':'s'}`):'';return `<span class="tag ${c}">${l}${extra}</span>`;}
 function migrateFinance(){
-  let ch=false;state.students.forEach(s=>{if(s._fin)return;const o=String(s.observaciones||'');
+  let ch=false;const own=normName(gym().responsable||'Kelvin Garcia');
+  state.students.forEach(s=>{if(!s._own){s._own=1;ch=true;const n=normName(s.nombre);if(n&&(n===own||n.startsWith('kelvin garcia')||n.startsWith('kevin garcia')))s.estado='Dueño';}});
+  state.students.forEach(s=>{if(s._fin)return;const o=String(s.observaciones||'');
     const v=o.match(/valor \$?\s?([\d.]+)/i);if(v&&!s.valorPlan){s.valorPlan=String(parseInt(v[1].replace(/\./g,''),10));}
     const pl=o.match(/\b(mensual|trimestral|semestral|anual)\b/i);if(pl&&!s.plan)s.plan=pl[1][0].toUpperCase()+pl[1].slice(1).toLowerCase();
     const ini=o.match(/inicio (\d{2})-(\d{2})-(\d{4})/);if(ini&&!s.fechaInicio)s.fechaInicio=`${ini[3]}-${ini[2]}-${ini[1]}`;
@@ -5300,7 +5304,7 @@ function migrateFinance(){
 let FIN_F='todos';
 function renderFinanzas(){
   if(!$('view-finanzas'))return;state.payments=state.payments||[];migrateFinance();
-  const all=state.students.map(s=>({s,i:finInfo(s)}));
+  const all=state.students.filter(s=>!isOwner(s)).map(s=>({s,i:finInfo(s)}));
   const act=all.filter(x=>!x.i.inactivo),inact=all.filter(x=>x.i.inactivo);
   const now=new Date(),ym=ymd(now).slice(0,7);
   const pagosMes=state.payments.filter(p=>String(p.fecha).slice(0,7)===ym);
@@ -5343,7 +5347,7 @@ function renderFinanzas(){
   const ord={atrasado:0,porvencer:1,aldia:2,sinplan:3,inactivo:4};rows.sort((a,b)=>ord[a.i.st]-ord[b.i.st]||a.i.diff-b.i.diff||a.s.nombre.localeCompare(b.s.nombre));
   document.querySelectorAll('#fin-filter button').forEach(b=>{const f=b.dataset.f;const n=f==='todos'?all.length:f==='pers'?all.filter(x=>hasPers(x.s)).length:all.filter(x=>x.i.st===f).length;b.classList.toggle('on',f===FIN_F);b.querySelector('i').textContent=n;});
   $('fin-table').innerHTML=rows.length?`<div class="table-wrap"><table class="rt fin-t"><thead><tr><th>Participante</th><th>Plan</th><th>Valor</th><th>Paga el día</th><th>Inscripción</th><th>Próximo pago</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(({s,i})=>`<tr><td data-l="Participante"><b>${esc(s.nombre)}</b>${hasPers(s)?' <span class="tag gold">Personalizado</span>':''}${s.telefono?`<small>${esc(s.telefono)}</small>`:''}</td><td data-l="Plan">${esc(s.plan||'Mensual')}</td><td data-l="Valor">${i.valor?clp(i.valor):'—'}${hasPers(s)?`<small class="pers">${i.pers?`Plan ${clp(i.base)} + personalizado ${clp(i.pers)}`:'Personalizado: falta el monto'}</small>`:''}</td><td data-l="Paga el día">${i.dia}</td><td data-l="Inscripción">${fdate(s.fechaInicio||s.fechaRegistro)}</td><td data-l="Próximo pago">${i.inactivo||!i.valor?'—':fdate(i.due)}</td><td data-l="Estado">${finTag(i)}</td><td class="fin-acts"><button class="btn sm primary" type="button" onclick="openPayment('${esc(s.id)}')">Pago</button><button class="btn sm ghost" type="button" onclick="openFinEdit('${esc(s.id)}')">Editar</button></td></tr>`).join('')}</tbody></table></div><div class="fin-mob">${rows.map(({s,i})=>`<div class="fm-card ${i.st}"><div class="fm-top"><div><b>${esc(s.nombre)}</b><small>${esc(s.plan||'Mensual')} · ${i.valor?clp(i.valor):'sin valor'}${hasPers(s)?(i.pers?' (incluye personalizado '+clp(i.pers)+')':' · personalizado sin monto'):''} · paga el día ${i.dia}</small></div>${finTag(i)}</div><div class="fm-mid"><span>Próximo pago <b>${i.inactivo||!i.valor?'—':fdate(i.due)}</b></span><span>Inscripción <b>${fdate(s.fechaInicio||s.fechaRegistro)}</b></span></div><div class="fm-act"><button class="btn sm primary" type="button" onclick="openPayment('${esc(s.id)}')">Registrar pago</button>${i.st==='atrasado'||i.st==='porvencer'?`<button class="btn sm secondary" type="button" onclick="payReminder('${esc(s.id)}')">Recordar</button>`:''}<button class="btn sm ghost" type="button" onclick="openFinEdit('${esc(s.id)}')">Editar</button></div></div>`).join('')}</div>`:'<div class="empty">No hay participantes con ese filtro.</div>';
-  const dg=dupGroups();$('fin-dups').innerHTML=dg.map(g=>`<div class="dup-banner" style="margin-bottom:10px"><span>⚠ Ficha repetida: <b>${g.map(x=>esc(x.nombre)).join(' y ')}</b> parecen la misma persona, por eso sale dos veces en el calendario.</span><button class="btn sm primary" type="button" onclick="openMerge('${esc(g[0].id)}','${esc(g[1].id)}')">Unificar</button></div>`).join('');
+  const dg=dupGroups().filter(g=>g.filter(x=>!isOwner(x)).length>1);$('fin-dups').innerHTML=dg.map(g=>`<div class="dup-banner" style="margin-bottom:10px"><span>⚠ Ficha repetida: <b>${g.map(x=>esc(x.nombre)).join(' y ')}</b> parecen la misma persona, por eso sale dos veces en el calendario.</span><button class="btn sm primary" type="button" onclick="openMerge('${esc(g[0].id)}','${esc(g[1].id)}')">Unificar</button></div>`).join('');
   renderPayHistory();renderPrecios();renderFinBadge(atras.length);
 }
 function savePrecios(){state.config.precios={base:String(num($('pr-base').value)||25000),personalizado:String(num($('pr-pers').value)||30000)};persist();renderFinanzas();toast('Precios guardados');}
@@ -5398,7 +5402,7 @@ function openFinEdit(sid){
   const s=state.students.find(x=>x.id===sid);if(!s)return;const i=finInfo(s);
   openModal(`<div class="modal-head"><div><div class="eyebrow">Plan y pagos</div><h3>${esc(s.nombre)}</h3></div><button class="btn sm ghost" type="button" onclick="closeModal()" aria-label="Cerrar">✕</button></div>
    <div class="fieldgrid two">
-    <div class="field"><label>Estado</label><select id="fe-e"><option${s.estado!=='Inactivo'?' selected':''}>Activo</option><option${s.estado==='Inactivo'?' selected':''}>Inactivo</option></select></div>
+    <div class="field"><label>Estado</label><select id="fe-e"><option${s.estado!=='Inactivo'?' selected':''}>Activo</option><option${s.estado==='Inactivo'?' selected':''}>Inactivo</option><option value="Dueño">Dueño / staff (sin cobro)</option></select></div>
     <div class="field"><label>Plan</label><select id="fe-p">${Object.keys(PLAN_MESES).map(p=>`<option${(s.plan||'Mensual')===p?' selected':''}>${p}</option>`).join('')}</select></div>
     <div class="field"><label>Valor del plan ($)</label><input id="fe-v" type="number" inputmode="numeric" step="500" value="${esc(s.valorPlan||'')}" placeholder="${precios().base} (valor general)"></div>
     <div class="field"><label>¿Paga personalizado?</label><select id="fe-pp"><option${!hasPers(s)?' selected':''}>No</option><option${hasPers(s)?' selected':''}>Sí</option></select></div>
