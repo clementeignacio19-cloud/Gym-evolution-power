@@ -795,6 +795,9 @@ html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);c
 .py-opt:has(input:checked){border-color:var(--gold);background:rgba(217,169,49,.08)}
 .py-opt input{accent-color:var(--gold2);width:18px;height:18px;margin-top:2px;flex:none}
 .py-opt b{display:block;font-weight:600;font-size:14px;color:var(--text)}.py-opt small{color:var(--muted);font-size:12.5px;line-height:1.4}
+.py-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#151515;border:1px solid var(--line2);border-radius:10px;padding:4px}
+.py-seg button{border:0;background:none;color:var(--steel);border-radius:8px;min-height:38px;font:600 14px var(--fb);cursor:pointer}
+.py-seg button.on{background:var(--gold2);color:#141414}
 </style>
 </head>
 <body>
@@ -5365,6 +5368,7 @@ function openPayment(sid){
   openModal(`<div class="modal-head"><div><div class="eyebrow">Finanzas</div><h3>Registrar pago</h3><p class="desc" style="margin:4px 0 0" id="py-info"></p></div><button class="btn sm ghost" type="button" onclick="closeModal()" aria-label="Cerrar">✕</button></div>
    <div class="fieldgrid two">
     <div class="field full"><label>Participante</label><select id="py-s">${opts}</select></div>
+    <div class="field full"><label>¿Toma personalizado?</label><div class="py-seg" id="py-pers"><button type="button" data-v="No">No</button><button type="button" data-v="Sí">Sí · +<span id="py-pv"></span></button></div><small class="small-note" id="py-pn"></small></div>
     <div class="field"><label>Monto</label><input id="py-m" type="number" inputmode="numeric" min="0" step="500"></div>
     <div class="field"><label>Fecha del pago</label><input id="py-f" type="date" value="${today()}"></div>
     <div class="field"><label>Medio de pago</label><select id="py-medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option><option>Crédito</option></select></div>
@@ -5376,7 +5380,13 @@ function openPayment(sid){
    </div>
    <div class="notice" id="py-prev" style="margin-top:12px"></div>
    <div class="actions" style="margin-top:16px;justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary" type="button" id="py-ok">Guardar pago</button></div>`);
-  const fill=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;const i=finInfo(s);$('py-m').value=i.valor||'';$('py-n').value=String(i.meses);
+  let persSel='No';
+  const setPers=v=>{persSel=v;document.querySelectorAll('#py-pers button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;
+    const i=finInfo(s),pv=num(s.valorPersonalizado)||precios().personalizado,n=parseInt($('py-n').value,10)||1;$('py-pv').textContent=clp(pv);
+    $('py-m').value=Math.round((i.base+(v==='Sí'?pv:0))*(n/(i.meses||1)));
+    $('py-pn').textContent=v===(hasPers(s)?'Sí':'No')?`Plan ${clp(i.base)}${v==='Sí'?' + personalizado '+clp(pv):''}.`:`Plan ${clp(i.base)}${v==='Sí'?' + personalizado '+clp(pv):''}. Al guardar se actualiza su ficha: ${v==='Sí'?'pasa a tener':'deja de tener'} personalizado.`;};
+  document.querySelectorAll('#py-pers button').forEach(b=>b.onclick=()=>setPers(b.dataset.v));
+  const fill=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;const i=finInfo(s);$('py-n').value=String(i.meses);setPers(hasPers(s)?'Sí':'No');
     $('py-info').innerHTML=`${esc(s.plan||'Mensual')} · ${i.valor?clp(i.valor):'sin valor de plan'} · paga el día ${i.dia} · vencía el <b>${fdate(i.due)}</b>`;};
   const plan=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return null;const i=finInfo(s),n=parseInt($('py-n').value,10)||1,f=$('py-f').value||today();
     const desdePago=document.querySelector('input[name=py-base]:checked').value==='pago';const dPago=pdate(f).getDate();
@@ -5387,13 +5397,15 @@ function openPayment(sid){
     $('py-prev').innerHTML=(late>0?`Paga ${late} día${late===1?'':'s'} después de su vencimiento (${fdate(p.i.due)}). `:'')+`Próxima fecha de pago: <b>${fdate(p.hasta)}</b>`;};
   $('py-s').onchange=()=>{fill();autoBase();prev();};
   const autoBase=()=>{const p=plan();if(!p)return;const late=daysBetween(p.i.due,p.f);document.querySelector(`input[name=py-base][value=${late>=5?'pago':'habitual'}]`).checked=true;};
-  ['py-f','py-n'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='py-f')autoBase();prev();}));
+  ['py-f','py-n'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='py-f')autoBase();if(id==='py-n')setPers(persSel);prev();}));
   document.querySelectorAll('input[name=py-base]').forEach(r=>r.addEventListener('change',prev));
   fill();autoBase();prev();
   $('py-ok').onclick=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;const m=num($('py-m').value);if(!(m>0)){toast('Escribe el monto');$('py-m').focus();return;}
     const p=plan();
     state.payments=state.payments||[];state.payments.push({id:uid(),studentId:s.id,fecha:p.f,monto:String(Math.round(m)),medio:$('py-medio').value,nota:$('py-nota').value.trim(),cubre:p.cubre,hasta:p.hasta,renovado:p.desdePago||undefined});
     if(p.desdePago)s.diaPago=String(p.dia);
+    if(persSel!==(hasPers(s)?'Sí':'No')){s.personalizado=persSel;if(persSel==='No')s.valorPersonalizado='';}
+    state.payments[state.payments.length-1].personalizado=persSel==='Sí'||undefined;
     if(s.estado==='Inactivo')s.estado='Activo';
     persist();closeModal();renderFinanzas();toast(`✅ Pago de ${s.nombre} guardado · próximo pago ${fdate(p.hasta)}${p.desdePago?' (ahora paga el día '+p.dia+')':''}`);};
 }
