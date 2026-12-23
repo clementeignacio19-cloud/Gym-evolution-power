@@ -902,8 +902,8 @@ html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);c
               <div class="field"><label>Estado</label><select name="estado"><option>Activo</option><option>Inactivo</option></select></div>
               <div class="field"><label>Plan</label><select name="plan"><option>Mensual</option><option>Trimestral</option><option>Semestral</option><option>Anual</option></select></div>
               <div class="field"><label>Valor del plan ($)</label><input name="valorPlan" type="number" inputmode="numeric" min="0" step="500" placeholder="Ej. 20000"></div>
-              <div class="field"><label>Día de pago</label><input name="diaPago" type="number" min="1" max="31" placeholder="Ej. 5"></div>
-              <div class="field"><label>Fecha de inicio</label><input name="fechaInicio" type="date"></div>
+              <div class="field"><label>Día de pago (1 al 31)</label><input name="diaPago" type="number" min="1" max="31" placeholder="Ej. 5"></div>
+              <div class="field"><label>Fecha de inicio en el gimnasio</label><input name="fechaInicio" type="date"></div>
               <div class="field full health-title"><label style="font-size:13px;color:#e8c25a">🩺 Antecedentes de salud</label></div>
               <div class="field full"><label>¿Padece alguna enfermedad o condición médica?</label><textarea name="condicion" placeholder="Ej. Hipertensión, diabetes, asma, hipotiroidismo… o “Ninguna”"></textarea></div>
               <div class="field full"><label>¿Toma algún medicamento actualmente?</label><textarea name="medicamentos" placeholder="Nombre y dosis, ej. Losartán 50 mg/día… o “Ninguno”"></textarea></div>
@@ -5354,9 +5354,10 @@ function openFinEdit(sid){
     <div class="field"><label>Estado</label><select id="fe-e"><option${s.estado!=='Inactivo'?' selected':''}>Activo</option><option${s.estado==='Inactivo'?' selected':''}>Inactivo</option></select></div>
     <div class="field"><label>Plan</label><select id="fe-p">${Object.keys(PLAN_MESES).map(p=>`<option${(s.plan||'Mensual')===p?' selected':''}>${p}</option>`).join('')}</select></div>
     <div class="field"><label>Valor del plan</label><input id="fe-v" type="number" inputmode="numeric" step="500" value="${esc(s.valorPlan||'')}"></div>
-    <div class="field"><label>Día de pago</label><input id="fe-d" type="number" min="1" max="31" value="${i.dia}"></div>
-    <div class="field full"><label>Fecha de inicio</label><input id="fe-i" type="date" value="${esc(s.fechaInicio||'')}"></div>
+    <div class="field"><label>Día de pago (1 al 31)</label><input id="fe-d" type="number" min="1" max="31" value="${i.dia}"><small class="small-note">${s.diaPago?'Día en que paga cada mes.':'Sugerido según su fecha de inscripción. Cámbialo si paga otro día.'}</small></div>
+    <div class="field full"><label>Fecha de inicio en el gimnasio</label><input id="fe-i" type="date" value="${esc(s.fechaInicio||s.fechaRegistro||'')}"><small class="small-note">El día en que empezó a entrenar. Desde esa fecha se cuenta su primer pago.</small></div>
    </div>
+   ${!num(s.valorPlan)?'<div class="notice" style="margin-top:12px">Aparece como <b>Sin plan</b> porque falta el valor del plan. Escríbelo para que entre en los cobros y alertas.</div>':''}
    <div class="actions" style="margin-top:16px;justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary" type="button" id="fe-ok">Guardar</button></div>`);
   $('fe-ok').onclick=()=>{s.estado=$('fe-e').value;s.plan=$('fe-p').value;s.valorPlan=$('fe-v').value;const d=parseInt($('fe-d').value,10);s.diaPago=d>=1&&d<=31?String(d):'';s.fechaInicio=$('fe-i').value;persist();closeModal();renderFinanzas();toast('Plan actualizado');};
 }
