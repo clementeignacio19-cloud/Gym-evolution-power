@@ -798,6 +798,12 @@ html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);c
 .py-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#151515;border:1px solid var(--line2);border-radius:10px;padding:4px}
 .py-seg button{border:0;background:none;color:var(--steel);border-radius:8px;min-height:38px;font:600 14px var(--fb);cursor:pointer}
 .py-seg button.on{background:var(--gold2);color:#141414}
+.py-seg.four{grid-template-columns:repeat(4,1fr)}
+.py-seg button small{display:block;font-size:11px;font-weight:500;opacity:.75}
+.py-start{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.py-start input{flex:1;min-width:170px}.py-quick{display:flex;gap:6px;flex-wrap:wrap}
+.py-sum{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:rgba(217,169,49,.07);border:1px solid rgba(217,169,49,.25);border-radius:12px;padding:12px 14px}
+.py-sum span{display:block;font-size:12px;color:var(--muted)}.py-sum b{font-size:15px;font-variant-numeric:tabular-nums}.py-sum p{grid-column:1/-1;font-size:12.5px;color:#e8cf86;margin:0}
+@media(max-width:560px){.py-seg.four{grid-template-columns:repeat(2,1fr)}.py-sum{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -5280,9 +5286,9 @@ function precios(){const p=state.config.precios||{};return {base:p.base===undefi
 function isOwner(s){return s.estado==='Dueño';}
 function hasPers(s){return s.personalizado==='Sí';}
 function persVal(s){return hasPers(s)?(num(s.valorPersonalizado)||precios().personalizado):0;}
-function planVal(s){return num(s.valorPlan)||precios().base;}
+function planVal(s){return num(s.valorPlan)||precios().base*(PLAN_MESES[s.plan]||1);}
 function finInfo(s){
-  const inactivo=s.estado==='Inactivo';const dia=payDay(s),meses=PLAN_MESES[s.plan]||1,base=planVal(s),pers=persVal(s),valor=base+pers;
+  const inactivo=s.estado==='Inactivo';const dia=payDay(s),meses=PLAN_MESES[s.plan]||1,base=planVal(s),pers=persVal(s)*meses,valor=base+pers;
   const ps=paysOf(s.id),last=ps[ps.length-1];const t=today();
   let due;
   if(last?.hasta)due=last.hasta;
@@ -5364,50 +5370,59 @@ function renderPayHistory(){
   $('fin-hist').innerHTML=list.length?`<div class="table-wrap"><table class="rt"><thead><tr><th>Fecha</th><th>Participante</th><th>Monto</th><th>Medio</th><th>Cubre</th><th></th></tr></thead><tbody>${list.map(p=>{const s=state.students.find(x=>x.id===p.studentId);return `<tr><td data-l="Fecha">${fdate(p.fecha)}</td><td data-l="Participante"><b>${esc(s?.nombre||'(eliminado)')}</b>${p.nota?`<small>${esc(p.nota)}</small>`:''}</td><td data-l="Monto">${clp(p.monto)}</td><td data-l="Medio">${esc(p.medio||'—')}</td><td data-l="Cubre">${fdate(p.cubre)} → ${fdate(p.hasta)}</td><td><button class="btn sm danger" type="button" onclick="deletePayment('${esc(p.id)}')">Eliminar</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No hay pagos registrados en este mes.</div>';
 }
 function openPayment(sid){
-  const opts=state.students.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(s=>`<option value="${esc(s.id)}"${s.id===sid?' selected':''}>${esc(s.nombre)}</option>`).join('');
+  const opts=state.students.filter(s=>!isOwner(s)).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(s=>`<option value="${esc(s.id)}"${s.id===sid?' selected':''}>${esc(s.nombre)}</option>`).join('');
   openModal(`<div class="modal-head"><div><div class="eyebrow">Finanzas</div><h3>Registrar pago</h3><p class="desc" style="margin:4px 0 0" id="py-info"></p></div><button class="btn sm ghost" type="button" onclick="closeModal()" aria-label="Cerrar">✕</button></div>
    <div class="fieldgrid two">
     <div class="field full"><label>Participante</label><select id="py-s">${opts}</select></div>
-    <div class="field full"><label>¿Toma personalizado?</label><div class="py-seg" id="py-pers"><button type="button" data-v="No">No</button><button type="button" data-v="Sí">Sí · +<span id="py-pv"></span></button></div><small class="small-note" id="py-pn"></small></div>
-    <div class="field"><label>Monto</label><input id="py-m" type="number" inputmode="numeric" min="0" step="500"></div>
-    <div class="field"><label>Fecha del pago</label><input id="py-f" type="date" value="${today()}"></div>
+    <div class="field full"><label>Tipo de pago</label><div class="py-seg four" id="py-tipo">${Object.entries(PLAN_MESES).map(([k,v])=>`<button type="button" data-v="${k}">${k}<small>${v===1?'1 mes':v+' meses'}</small></button>`).join('')}</div></div>
+    <div class="field full"><label>¿Toma personalizado?</label><div class="py-seg" id="py-pers"><button type="button" data-v="No">No</button><button type="button" data-v="Sí">Sí · +<span id="py-pv"></span> al mes</button></div></div>
+    <div class="field"><label>Monto pagado ($)</label><input id="py-m" type="number" inputmode="numeric" min="0" step="500"><small class="small-note" id="py-msug"></small></div>
+    <div class="field"><label>Fecha en que pagó</label><input id="py-f" type="date" value="${today()}"></div>
+    <div class="field full"><label>Los meses empiezan a correr desde</label>
+      <div class="py-start"><input id="py-ini" type="date"><div class="py-quick"><button type="button" class="btn sm ghost" id="py-q1"></button><button type="button" class="btn sm ghost" id="py-q2">Fecha del pago</button></div></div>
+      <small class="small-note" id="py-ininote"></small></div>
     <div class="field"><label>Medio de pago</label><select id="py-medio"><option>Transferencia</option><option>Efectivo</option><option>Débito</option><option>Crédito</option></select></div>
-    <div class="field"><label>Meses que cubre</label><select id="py-n"><option value="1">1 mes</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option></select></div>
-    <div class="field full"><label>¿Desde cuándo se cuenta el próximo pago?</label>
-      <div class="py-opts"><label class="py-opt"><input type="radio" name="py-base" value="habitual" checked><span><b id="py-o1">Mantener su día de pago</b><small id="py-o1s"></small></span></label>
-      <label class="py-opt"><input type="radio" name="py-base" value="pago"><span><b id="py-o2">Renovar desde la fecha de este pago</b><small id="py-o2s"></small></span></label></div></div>
-    <div class="field full"><label>Nota (opcional)</label><input id="py-nota" placeholder="Ej. pagó la mitad, descuento familiar"></div>
+    <div class="field"><label>Nota (opcional)</label><input id="py-nota" placeholder="Ej. descuento por pago anual"></div>
+    <label class="reg-check" id="py-keep-w" style="margin-top:0;grid-column:1/-1"><input type="checkbox" id="py-keep" checked> <span id="py-keep-t"></span></label>
    </div>
-   <div class="notice" id="py-prev" style="margin-top:12px"></div>
-   <div class="actions" style="margin-top:16px;justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary" type="button" id="py-ok">Guardar pago</button></div>`);
-  let persSel='No';
-  const setPers=v=>{persSel=v;document.querySelectorAll('#py-pers button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;
-    const i=finInfo(s),pv=num(s.valorPersonalizado)||precios().personalizado,n=parseInt($('py-n').value,10)||1;$('py-pv').textContent=clp(pv);
-    $('py-m').value=Math.round((i.base+(v==='Sí'?pv:0))*(n/(i.meses||1)));
-    $('py-pn').textContent=v===(hasPers(s)?'Sí':'No')?`Plan ${clp(i.base)}${v==='Sí'?' + personalizado '+clp(pv):''}.`:`Plan ${clp(i.base)}${v==='Sí'?' + personalizado '+clp(pv):''}. Al guardar se actualiza su ficha: ${v==='Sí'?'pasa a tener':'deja de tener'} personalizado.`;};
-  document.querySelectorAll('#py-pers button').forEach(b=>b.onclick=()=>setPers(b.dataset.v));
-  const fill=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;const i=finInfo(s);$('py-n').value=String(i.meses);setPers(hasPers(s)?'Sí':'No');
-    $('py-info').innerHTML=`${esc(s.plan||'Mensual')} · ${i.valor?clp(i.valor):'sin valor de plan'} · paga el día ${i.dia} · vencía el <b>${fdate(i.due)}</b>`;};
-  const plan=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return null;const i=finInfo(s),n=parseInt($('py-n').value,10)||1,f=$('py-f').value||today();
-    const desdePago=document.querySelector('input[name=py-base]:checked').value==='pago';const dPago=pdate(f).getDate();
-    const cubre=desdePago?f:i.due,dia=desdePago?dPago:i.dia;return {s,i,n,f,cubre,dia,desdePago,hasta:addMonthsKeep(cubre,n,dia)};};
-  const prev=()=>{const p=plan();if(!p)return;const late=daysBetween(p.i.due,p.f);
-    $('py-o1s').textContent=`Cubre desde el ${fdate(p.i.due)}. Próximo pago: ${fdate(addMonthsKeep(p.i.due,p.n,p.i.dia))} (sigue pagando el día ${p.i.dia}).`;
-    $('py-o2s').textContent=`Cubre desde el ${fdate(p.f)}. Próximo pago: ${fdate(addMonthsKeep(p.f,p.n,pdate(p.f).getDate()))} y su día de pago pasa a ser el ${pdate(p.f).getDate()}.`;
-    $('py-prev').innerHTML=(late>0?`Paga ${late} día${late===1?'':'s'} después de su vencimiento (${fdate(p.i.due)}). `:'')+`Próxima fecha de pago: <b>${fdate(p.hasta)}</b>`;};
-  $('py-s').onchange=()=>{fill();autoBase();prev();};
-  const autoBase=()=>{const p=plan();if(!p)return;const late=daysBetween(p.i.due,p.f);document.querySelector(`input[name=py-base][value=${late>=5?'pago':'habitual'}]`).checked=true;};
-  ['py-f','py-n'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='py-f')autoBase();if(id==='py-n')setPers(persSel);prev();}));
-  document.querySelectorAll('input[name=py-base]').forEach(r=>r.addEventListener('change',prev));
-  fill();autoBase();prev();
-  $('py-ok').onclick=()=>{const s=state.students.find(x=>x.id===$('py-s').value);if(!s)return;const m=num($('py-m').value);if(!(m>0)){toast('Escribe el monto');$('py-m').focus();return;}
-    const p=plan();
-    state.payments=state.payments||[];state.payments.push({id:uid(),studentId:s.id,fecha:p.f,monto:String(Math.round(m)),medio:$('py-medio').value,nota:$('py-nota').value.trim(),cubre:p.cubre,hasta:p.hasta,renovado:p.desdePago||undefined});
-    if(p.desdePago)s.diaPago=String(p.dia);
-    if(persSel!==(hasPers(s)?'Sí':'No')){s.personalizado=persSel;if(persSel==='No')s.valorPersonalizado='';}
-    state.payments[state.payments.length-1].personalizado=persSel==='Sí'||undefined;
+   <div class="py-sum" id="py-prev"></div>
+   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary" type="button" id="py-ok">Guardar pago</button></div>`);
+  let tipo='Mensual',persSel='No',montoTouched=false;
+  const S=()=>state.students.find(x=>x.id===$('py-s').value);
+  const pv=s=>num(s.valorPersonalizado)||precios().personalizado;
+  const sugg=()=>{const s=S();if(!s)return 0;const n=PLAN_MESES[tipo];const base=s.plan===tipo&&num(s.valorPlan)?num(s.valorPlan):precios().base*n;return base+(persSel==='Sí'?pv(s)*n:0);};
+  const seg=(id,v)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const calc=()=>{const s=S();if(!s)return null;const i=finInfo(s),n=PLAN_MESES[tipo],ini=$('py-ini').value||i.due;const dia=pdate(ini).getDate();return {s,i,n,ini,dia,hasta:addMonthsKeep(ini,n,dia),f:$('py-f').value||today()};};
+  const refresh=()=>{const p=calc();if(!p)return;const {s,i}=p;
+    seg('py-tipo',tipo);seg('py-pers',persSel);$('py-pv').textContent=clp(pv(s));
+    const sg=sugg();if(!montoTouched)$('py-m').value=sg;
+    $('py-msug').textContent=`Sugerido ${clp(sg)}${persSel==='Sí'?` (plan + personalizado ×${p.n})`:p.n>1?` (${p.n} meses)`:''}. Cámbialo si tuvo descuento.`;
+    $('py-q1').textContent='Su vencimiento ('+fdate(i.due)+')';
+    const late=daysBetween(i.due,p.f);
+    $('py-ininote').textContent=p.dia!==i.dia?`Su día de pago cambia del ${i.dia} al ${p.dia}.`:`Mantiene su día de pago (el ${i.dia}).`;
+    const chPlan=tipo!==(s.plan||'Mensual'),chPers=persSel!==(hasPers(s)?'Sí':'No');
+    $('py-keep-w').classList.toggle('hide',!chPlan&&!(chPlan||num($('py-m').value)!==num(sg))&&!chPers);
+    $('py-keep-t').textContent=`Guardar como su plan habitual: ${tipo}${persSel==='Sí'?' con personalizado':''}, ${clp(num($('py-m').value))} cada ${p.n===1?'mes':p.n+' meses'}`;
+    $('py-prev').innerHTML=`<div><span>Cubre</span><b>${fdate(p.ini)} → ${fdate(p.hasta)}</b></div><div><span>Próximo pago</span><b>${fdate(p.hasta)}</b></div><div><span>Monto</span><b>${clp(num($('py-m').value))}</b></div>${late>0?`<p>Pagó ${late} día${late===1?'':'s'} después de su vencimiento (${fdate(i.due)}).</p>`:''}`;
+    $('py-info').textContent=`${s.plan||'Mensual'}${hasPers(s)?' con personalizado':''} · ${clp(i.valor)} · paga el día ${i.dia} · vencía el ${fdate(i.due)}`;};
+  const load=()=>{const s=S();if(!s)return;const i=finInfo(s);tipo=s.plan&&PLAN_MESES[s.plan]?s.plan:'Mensual';persSel=hasPers(s)?'Sí':'No';montoTouched=false;
+    const late=daysBetween(i.due,$('py-f').value||today());$('py-ini').value=late>=5?($('py-f').value||today()):i.due;refresh();};
+  document.querySelectorAll('#py-tipo button').forEach(b=>b.onclick=()=>{tipo=b.dataset.v;montoTouched=false;refresh();});
+  document.querySelectorAll('#py-pers button').forEach(b=>b.onclick=()=>{persSel=b.dataset.v;montoTouched=false;refresh();});
+  $('py-m').addEventListener('input',()=>{montoTouched=true;refresh();});
+  $('py-ini').addEventListener('change',refresh);
+  $('py-f').addEventListener('change',()=>{const p=calc();if(p&&daysBetween(p.i.due,p.f)>=5)$('py-ini').value=p.f;refresh();});
+  $('py-q1').onclick=()=>{const p=calc();if(p){$('py-ini').value=p.i.due;refresh();}};
+  $('py-q2').onclick=()=>{$('py-ini').value=$('py-f').value||today();refresh();};
+  $('py-s').onchange=load;load();
+  $('py-ok').onclick=()=>{const p=calc();if(!p)return;const m=num($('py-m').value);if(!(m>0)){toast('Escribe el monto');$('py-m').focus();return;}if(!$('py-ini').value){toast('Indica desde cuándo corren los meses');return;}
+    const {s}=p;state.payments=state.payments||[];
+    state.payments.push({id:uid(),studentId:s.id,fecha:p.f,monto:String(Math.round(m)),medio:$('py-medio').value,nota:$('py-nota').value.trim(),cubre:p.ini,hasta:p.hasta,meses:p.n,tipo,personalizado:persSel==='Sí'||undefined});
+    s.diaPago=String(p.dia);
+    if(!$('py-keep-w').classList.contains('hide')&&$('py-keep').checked){s.plan=tipo;s.personalizado=persSel;if(persSel==='No')s.valorPersonalizado='';
+      const planPart=Math.max(0,Math.round(m-(persSel==='Sí'?pv(s)*p.n:0)));s.valorPlan=String(planPart);}
     if(s.estado==='Inactivo')s.estado='Activo';
-    persist();closeModal();renderFinanzas();toast(`✅ Pago de ${s.nombre} guardado · próximo pago ${fdate(p.hasta)}${p.desdePago?' (ahora paga el día '+p.dia+')':''}`);};
+    persist();closeModal();renderFinanzas();toast(`✅ Pago ${tipo.toLowerCase()} de ${s.nombre}: ${clp(m)} · cubre hasta ${fdate(p.hasta)}`);};
 }
 function deletePayment(id){const p=(state.payments||[]).find(x=>x.id===id);if(!p||!confirm('¿Eliminar este pago de '+clp(p.monto)+'?'))return;state.payments=state.payments.filter(x=>x.id!==id);persist();renderFinanzas();toast('Pago eliminado');}
 function openFinEdit(sid){
