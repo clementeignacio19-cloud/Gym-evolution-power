@@ -777,7 +777,7 @@ html body .fin-k strong{font-size:28px}
 .fin-filter button{border:1px solid var(--line2);background:var(--s2);color:var(--steel);border-radius:999px;padding:7px 12px;font:600 13px var(--fb);cursor:pointer}
 .fin-filter button i{font-style:normal;margin-left:4px;opacity:.75}
 .fin-filter button.on{background:var(--gold2);border-color:var(--gold2);color:#141414}
-.fin-t td small{display:block;color:var(--muted);font-size:12px}
+.fin-t td small{display:block;color:var(--muted);font-size:12px}.fin-t td .tag{margin-left:6px;font-size:11px;padding:1px 7px}
 .fin-acts{white-space:nowrap;text-align:right}.fin-acts .btn{margin-left:4px}
 html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);color:var(--steel)}
 .form-sub{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.form-sub b{display:block;font-stretch:108%;font-weight:700;font-size:15.5px}.form-sub span{color:var(--muted);font-size:13px}
@@ -906,7 +906,9 @@ html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);c
               <div class="field full form-sub"><b>Plan y pagos</b><span>Se usa en Finanzas para las fechas de pago y alertas.</span></div>
               <div class="field"><label>Estado</label><select name="estado"><option>Activo</option><option>Inactivo</option></select></div>
               <div class="field"><label>Plan</label><select name="plan"><option>Mensual</option><option>Trimestral</option><option>Semestral</option><option>Anual</option></select></div>
-              <div class="field"><label>Valor del plan ($)</label><input name="valorPlan" type="number" inputmode="numeric" min="0" step="500" placeholder="Ej. 20000"></div>
+              <div class="field"><label>Valor del plan ($)</label><input name="valorPlan" type="number" inputmode="numeric" min="0" step="500" placeholder="25000 (valor general)"></div>
+              <div class="field"><label>¿Paga personalizado?</label><select name="personalizado"><option>No</option><option>Sí</option></select></div>
+              <div class="field hide" id="pers-f"><label>Valor del personalizado ($)</label><input name="valorPersonalizado" type="number" inputmode="numeric" min="0" step="500" placeholder="Valor general del personalizado"></div>
               <div class="field"><label>Día de pago (1 al 31)</label><input name="diaPago" type="number" min="1" max="31" placeholder="Ej. 5"></div>
               <div class="field"><label>Fecha de inicio en el gimnasio</label><input name="fechaInicio" type="date"></div>
               <div class="field full health-title"><label style="font-size:13px;color:#e8c25a">🩺 Antecedentes de salud</label></div>
@@ -1123,12 +1125,17 @@ html body .tag.mute{background:rgba(255,255,255,.05);border-color:var(--line2);c
         </div>
       </details>
       <details class="fin-sec" open><summary><span><b>Fechas de pago e inscripciones</b><small id="fin-alert-count"></small></span></summary>
-        <div class="fin-alerts" id="fin-alerts"></div>
+        <div id="fin-dups"></div><div class="fin-alerts" id="fin-alerts"></div>
         <div class="fin-card" style="margin-top:14px"><div class="fin-ch-h"><b>Calendario de pagos</b><small>Quién paga cada día del mes</small></div><div class="fin-cal" id="fin-cal"></div></div>
         <div class="fin-tools"><div class="search" style="margin:0;flex:1;min-width:220px"><input id="fin-q" placeholder="Buscar participante…" autocomplete="off"></div>
-          <div class="fin-filter" id="fin-filter"><button type="button" data-f="todos">Todos <i></i></button><button type="button" data-f="atrasado">Atrasados <i></i></button><button type="button" data-f="porvencer">Por vencer <i></i></button><button type="button" data-f="aldia">Al día <i></i></button><button type="button" data-f="inactivo">Inactivos <i></i></button><button type="button" data-f="sinplan">Sin plan <i></i></button></div>
+          <div class="fin-filter" id="fin-filter"><button type="button" data-f="todos">Todos <i></i></button><button type="button" data-f="atrasado">Atrasados <i></i></button><button type="button" data-f="porvencer">Por vencer <i></i></button><button type="button" data-f="aldia">Al día <i></i></button><button type="button" data-f="inactivo">Inactivos <i></i></button><button type="button" data-f="pers">Personalizado <i></i></button></div>
           <button class="btn primary" type="button" onclick="openPayment('')">Registrar pago</button></div>
         <div id="fin-table"></div>
+      </details>
+      <details class="fin-sec"><summary><span><b>Precios del gimnasio</b><small id="fin-precios-sum"></small></span></summary>
+        <div class="fieldgrid two" style="max-width:640px"><div class="field"><label>Valor general del plan mensual ($)</label><input id="pr-base" type="number" inputmode="numeric" step="500"></div><div class="field"><label>Valor general del personalizado ($)</label><input id="pr-pers" type="number" inputmode="numeric" step="500" placeholder="30000"></div></div>
+        <p class="small-note" style="margin-top:8px">Se usan cuando un participante no tiene un valor propio en su ficha. Si alguien paga distinto, escríbelo en su ficha y manda ese valor.</p>
+        <div class="actions" style="margin-top:12px"><button class="btn primary" type="button" onclick="savePrecios()">Guardar precios</button></div>
       </details>
       <details class="fin-sec"><summary><span><b>Historial de pagos</b><small id="fin-hist-total"></small></span></summary>
         <div class="fin-tools"><div class="field" style="margin:0"><label>Mes</label><input type="month" id="fin-month"></div><span style="flex:1"></span><button class="btn secondary" type="button" onclick="exportPayments()">Exportar a Excel (CSV)</button></div>
@@ -3970,13 +3977,15 @@ function formStudent(){const f=$('student-form');const d=Object.fromEntries(new 
 function renderConsentPanel(){
   if(!$('consent-panel'))return;
   const s=formStudent(),g=gym(),c=s.consent;
-  updateTutorBox();$('consent-preview').textContent=c?.text||consentFor(g.texto,s,g);
+  updateTutorBox();try{updatePersBox();}catch(e){}$('consent-preview').textContent=c?.text||consentFor(g.texto,s,g);
   $('consent-status').innerHTML=c?`<span class="tag">✓ Firmado ${new Date(c.at).toLocaleDateString('es-CL')}</span>`:s.consentSent?`<span class="tag gold">📧 Enviado · pendiente</span>`:'<span class="tag red">Pendiente de firma</span>';
   const dates=`<div class="small-note" style="margin-top:8px">📅 Fecha de registro: <b style="color:#fff">${s.fechaRegistro?fdate(s.fechaRegistro):'se asigna al guardar'}</b> · Fecha de firma: <b style="color:#fff">${c?new Date(c.at).toLocaleDateString('es-CL'):'pendiente'}</b></div>`;
   $('consent-sig-view').innerHTML=dates+sigPairHTML(c,s,g,gymSigURL())+(c?`<div class="small-note" style="margin-top:6px">Código: <b style="color:#e8c25a">${esc(c.code)}</b> · ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'firma remota':'firma presencial'}${(c.edits||[]).length?` · RUT corregido el ${new Date(c.edits[c.edits.length-1].at).toLocaleDateString('es-CL')}`:''}</div><div class="actions" style="margin-top:8px"><button class="btn sm secondary" type="button" onclick="fixConsentRut($('student-form').elements.id.value)">Corregir RUT</button><button class="btn sm danger" type="button" onclick="clearConsent()">Eliminar firma</button></div>`:'');
   if(false)$('consent-sig-view').innerHTML=c?`<div class="verify" style="margin-top:6px"><img class="sig-img" style="width:180px;height:auto" src="${sigToPNG(c.sig,450,158)}" alt="Firma"><div class="small-note">Firmado por <b style="color:#fff">${esc(c.name)}</b>${c.rut?' · '+esc(c.rut):''}<br>${new Date(c.at).toLocaleString('es-CL')} · ${c.method==='papel'?'Firmado en papel (ficha física)':c.method==='remoto'?'firma remota':'firma presencial'}<br>Código: <b style="color:#e8c25a">${esc(c.code)}</b> <button class="btn sm danger" type="button" style="margin-left:6px" onclick="clearConsent()">Anular firma</button></div></div>`:'';
 }
 $('student-form').elements.edad.addEventListener('input',updateTutorBox);
+function updatePersBox(){const f=$('student-form');$('pers-f').classList.toggle('hide',f.elements.personalizado.value!=='Sí');}
+$('student-form').elements.personalizado.addEventListener('change',updatePersBox);
 $('student-form').elements.fechaNacimiento.addEventListener('change',e=>{const a=ageFrom(e.target.value);if(a!=null){$('student-form').elements.edad.value=a;updateTutorBox();}});
 $('student-form').addEventListener('input',()=>{clearTimeout(window._cpt);window._cpt=setTimeout(renderConsentPanel,250);});
 function saveStudentKeep(){
@@ -4569,7 +4578,16 @@ async function consentPDF(c,s,g,btn){
 
 /* ================= UNIFICAR ALUMNOS ================= */
 const normName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-function dupGroups(){const m={};state.students.forEach(s=>{const k=normName(s.nombre);(m[k]=m[k]||[]).push(s);});return Object.values(m).filter(g=>g.length>1);}
+function dupGroups(){
+  const S=state.students,par=S.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i])),u=(a,b)=>{par[f(a)]=f(b);};
+  const rc=r=>String(r||'').toUpperCase().replace(/[^0-9K]/g,'');
+  for(let a=0;a<S.length;a++)for(let b=a+1;b<S.length;b++){const na=normName(S[a].nombre),nb=normName(S[b].nombre),ra=rc(S[a].rut),rb=rc(S[b].rut);
+    if(ra&&rb&&ra!==rb)continue;
+    if(na===nb||(ra&&ra===rb)){u(a,b);continue;}
+    const wa=na.split(' '),wb=nb.split(' ');const [sh,lo]=wa.length<=wb.length?[wa,wb]:[wb,wa];
+    if(sh.length<lo.length&&sh.every(w=>lo.includes(w))&&(!ra||!rb))u(a,b);}
+  const m={};S.forEach((s,i)=>{(m[f(i)]=m[f(i)]||[]).push(s);});return Object.values(m).filter(g=>g.length>1);
+}
 function renderDupBanner(){
   const g=dupGroups();
   $('dup-banner').innerHTML=g.map(x=>`<div class="dup-banner"><span>⚠ Posible alumno duplicado: <b>${esc(x[0].nombre)}</b> (${x.length} fichas)</span><button class="btn sm primary" type="button" onclick="openMerge('${esc(x[0].id)}','${esc(x[1].id)}')">Unificar</button></div>`).join('');
@@ -4622,8 +4640,9 @@ function doMerge(){
     let keep=xa&&xb?(document.querySelector(`input[name="${name}"]:checked`)?.value==='b'?xb:xa):(xa||xb);keep={...keep,studentId:A.id};
     return arr.filter(x=>x.studentId!==A.id&&x.studentId!==B.id).concat(keep);};
   state.plans=choose(state.plans,'mg-plan');state.workouts=choose(state.workouts,'mg-work');
+  (state.payments||[]).forEach(p=>{if(p.studentId===B.id)p.studentId=A.id;});
   state.students=state.students.filter(s=>s.id!==B.id).map(s=>s.id===A.id?merged:s);
-  planLoadedFor=null;persist();renderDupBanner();closeModal();
+  planLoadedFor=null;persist();renderDupBanner();closeModal();try{renderFinanzas();}catch(e){}
   toast('✅ Fichas unificadas: '+merged.nombre,{label:'Deshacer',fn:()=>{state=snapshot;planLoadedFor=null;persist();renderDupBanner();toast('Unificación deshecha');}});
   setTimeout(()=>openFicha(A.id),350);
 }
@@ -5253,8 +5272,12 @@ function addMonthsKeep(s,n,dia){const d=pdate(s);return ymd(dayIn(d.getFullYear(
 const daysBetween=(a,b)=>Math.round((pdate(b)-pdate(a))/864e5);
 function paysOf(sid){return (state.payments||[]).filter(p=>p.studentId===sid).sort((a,b)=>String(a.cubre||a.fecha).localeCompare(String(b.cubre||b.fecha)));}
 function payDay(s){const d=parseInt(s.diaPago,10);if(d>=1&&d<=31)return d;const base=s.fechaInicio||s.fechaRegistro;return base?pdate(base).getDate():1;}
+function precios(){const p=state.config.precios||{};return {base:p.base===undefined?25000:num(p.base),personalizado:p.personalizado===undefined||p.personalizado===''?30000:num(p.personalizado)};}
+function hasPers(s){return s.personalizado==='Sí';}
+function persVal(s){return hasPers(s)?(num(s.valorPersonalizado)||precios().personalizado):0;}
+function planVal(s){return num(s.valorPlan)||precios().base;}
 function finInfo(s){
-  const inactivo=s.estado==='Inactivo';const dia=payDay(s),meses=PLAN_MESES[s.plan]||1,valor=num(s.valorPlan);
+  const inactivo=s.estado==='Inactivo';const dia=payDay(s),meses=PLAN_MESES[s.plan]||1,base=planVal(s),pers=persVal(s),valor=base+pers;
   const ps=paysOf(s.id),last=ps[ps.length-1];const t=today();
   let due;
   if(last?.hasta)due=last.hasta;
@@ -5262,7 +5285,7 @@ function finInfo(s){
   else{const n=new Date();due=ymd(dayIn(n.getFullYear(),n.getMonth(),dia));}
   const diff=daysBetween(t,due);
   let st=inactivo?'inactivo':!valor?'sinplan':diff<0?'atrasado':diff<=3?'porvencer':'aldia';
-  return {st,due,diff,dia,meses,valor,last,inactivo};
+  return {st,due,diff,dia,meses,valor,base,pers,last,inactivo,persFalta:hasPers(s)&&!pers};
 }
 const FIN_LBL={atrasado:['Atrasado','red'],porvencer:['Por vencer','gold'],aldia:['Al día',''],inactivo:['Inactivo','mute'],sinplan:['Sin plan','mute']};
 function finTag(i){const [l,c]=FIN_LBL[i.st];const extra=i.st==='atrasado'?` · ${-i.diff} día${i.diff===-1?'':'s'}`:i.st==='porvencer'?(i.diff===0?' · hoy':` · en ${i.diff} día${i.diff===1?'':'s'}`):'';return `<span class="tag ${c}">${l}${extra}</span>`;}
@@ -5290,7 +5313,7 @@ function renderFinanzas(){
     ['Participantes inactivos',inact.length,'Marcados como inactivos','mute'],
     ['Ventas del mes',clp(ventas),`${pagosMes.length} pago${pagosMes.length===1?'':'s'} en ${now.toLocaleDateString('es-CL',{month:'long'})}`,'gold'],
     ['Por cobrar este mes',clp(porCobrar),`${atras.length} atrasado${atras.length===1?'':'s'} · ${porv.length} por vencer`,atras.length?'red':''],
-    ['Ingreso mensual esperado',clp(esperado),'Suma de planes activos (prorrateado)',''],
+    ['Ingreso mensual esperado',clp(esperado),`${act.filter(x=>hasPers(x.s)).length} con personalizado · plan general ${clp(precios().base)}`,''],
   ].map(([l,v,s,c])=>`<div class="metric fin-k ${c}"><span class="fin-kl">${l}</span><strong>${v}</strong><small>${s}</small></div>`).join('');
   /* próximos pagos */
   const prox=act.filter(x=>x.i.valor&&x.i.diff>=0&&x.i.diff<=10).sort((a,b)=>a.i.diff-b.i.diff);
@@ -5316,12 +5339,15 @@ function renderFinanzas(){
   /* tabla */
   const q=normName($('fin-q')?.value||'');
   let rows=all.filter(x=>!q||normName(x.s.nombre+' '+(x.s.rut||'')).includes(q));
-  if(FIN_F!=='todos')rows=rows.filter(x=>x.i.st===FIN_F);
+  if(FIN_F==='pers')rows=rows.filter(x=>hasPers(x.s));else if(FIN_F!=='todos')rows=rows.filter(x=>x.i.st===FIN_F);
   const ord={atrasado:0,porvencer:1,aldia:2,sinplan:3,inactivo:4};rows.sort((a,b)=>ord[a.i.st]-ord[b.i.st]||a.i.diff-b.i.diff||a.s.nombre.localeCompare(b.s.nombre));
-  document.querySelectorAll('#fin-filter button').forEach(b=>{const f=b.dataset.f;const n=f==='todos'?all.length:all.filter(x=>x.i.st===f).length;b.classList.toggle('on',f===FIN_F);b.querySelector('i').textContent=n;});
-  $('fin-table').innerHTML=rows.length?`<div class="table-wrap"><table class="rt fin-t"><thead><tr><th>Participante</th><th>Plan</th><th>Valor</th><th>Paga el día</th><th>Inscripción</th><th>Próximo pago</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(({s,i})=>`<tr><td data-l="Participante"><b>${esc(s.nombre)}</b>${s.telefono?`<small>${esc(s.telefono)}</small>`:''}</td><td data-l="Plan">${esc(s.plan||'Mensual')}</td><td data-l="Valor">${i.valor?clp(i.valor):'—'}</td><td data-l="Paga el día">${i.dia}</td><td data-l="Inscripción">${fdate(s.fechaInicio||s.fechaRegistro)}</td><td data-l="Próximo pago">${i.inactivo||!i.valor?'—':fdate(i.due)}</td><td data-l="Estado">${finTag(i)}</td><td class="fin-acts"><button class="btn sm primary" type="button" onclick="openPayment('${esc(s.id)}')">Pago</button><button class="btn sm ghost" type="button" onclick="openFinEdit('${esc(s.id)}')">Editar</button></td></tr>`).join('')}</tbody></table></div><div class="fin-mob">${rows.map(({s,i})=>`<div class="fm-card ${i.st}"><div class="fm-top"><div><b>${esc(s.nombre)}</b><small>${esc(s.plan||'Mensual')} · ${i.valor?clp(i.valor):'sin valor'} · paga el día ${i.dia}</small></div>${finTag(i)}</div><div class="fm-mid"><span>Próximo pago <b>${i.inactivo||!i.valor?'—':fdate(i.due)}</b></span><span>Inscripción <b>${fdate(s.fechaInicio||s.fechaRegistro)}</b></span></div><div class="fm-act"><button class="btn sm primary" type="button" onclick="openPayment('${esc(s.id)}')">Registrar pago</button>${i.st==='atrasado'||i.st==='porvencer'?`<button class="btn sm secondary" type="button" onclick="payReminder('${esc(s.id)}')">Recordar</button>`:''}<button class="btn sm ghost" type="button" onclick="openFinEdit('${esc(s.id)}')">Editar</button></div></div>`).join('')}</div>`:'<div class="empty">No hay participantes con ese filtro.</div>';
-  renderPayHistory();renderFinBadge(atras.length);
+  document.querySelectorAll('#fin-filter button').forEach(b=>{const f=b.dataset.f;const n=f==='todos'?all.length:f==='pers'?all.filter(x=>hasPers(x.s)).length:all.filter(x=>x.i.st===f).length;b.classList.toggle('on',f===FIN_F);b.querySelector('i').textContent=n;});
+  $('fin-table').innerHTML=rows.length?`<div class="table-wrap"><table class="rt fin-t"><thead><tr><th>Participante</th><th>Plan</th><th>Valor</th><th>Paga el día</th><th>Inscripción</th><th>Próximo pago</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(({s,i})=>`<tr><td data-l="Participante"><b>${esc(s.nombre)}</b>${hasPers(s)?' <span class="tag gold">Personalizado</span>':''}${s.telefono?`<small>${esc(s.telefono)}</small>`:''}</td><td data-l="Plan">${esc(s.plan||'Mensual')}</td><td data-l="Valor">${i.valor?clp(i.valor):'—'}${hasPers(s)?`<small class="pers">${i.pers?`Plan ${clp(i.base)} + personalizado ${clp(i.pers)}`:'Personalizado: falta el monto'}</small>`:''}</td><td data-l="Paga el día">${i.dia}</td><td data-l="Inscripción">${fdate(s.fechaInicio||s.fechaRegistro)}</td><td data-l="Próximo pago">${i.inactivo||!i.valor?'—':fdate(i.due)}</td><td data-l="Estado">${finTag(i)}</td><td class="fin-acts"><button class="btn sm primary" type="button" onclick="openPayment('${esc(s.id)}')">Pago</button><button class="btn sm ghost" type="button" onclick="openFinEdit('${esc(s.id)}')">Editar</button></td></tr>`).join('')}</tbody></table></div><div class="fin-mob">${rows.map(({s,i})=>`<div class="fm-card ${i.st}"><div class="fm-top"><div><b>${esc(s.nombre)}</b><small>${esc(s.plan||'Mensual')} · ${i.valor?clp(i.valor):'sin valor'}${hasPers(s)?(i.pers?' (incluye personalizado '+clp(i.pers)+')':' · personalizado sin monto'):''} · paga el día ${i.dia}</small></div>${finTag(i)}</div><div class="fm-mid"><span>Próximo pago <b>${i.inactivo||!i.valor?'—':fdate(i.due)}</b></span><span>Inscripción <b>${fdate(s.fechaInicio||s.fechaRegistro)}</b></span></div><div class="fm-act"><button class="btn sm primary" type="button" onclick="openPayment('${esc(s.id)}')">Registrar pago</button>${i.st==='atrasado'||i.st==='porvencer'?`<button class="btn sm secondary" type="button" onclick="payReminder('${esc(s.id)}')">Recordar</button>`:''}<button class="btn sm ghost" type="button" onclick="openFinEdit('${esc(s.id)}')">Editar</button></div></div>`).join('')}</div>`:'<div class="empty">No hay participantes con ese filtro.</div>';
+  const dg=dupGroups();$('fin-dups').innerHTML=dg.map(g=>`<div class="dup-banner" style="margin-bottom:10px"><span>⚠ Ficha repetida: <b>${g.map(x=>esc(x.nombre)).join(' y ')}</b> parecen la misma persona, por eso sale dos veces en el calendario.</span><button class="btn sm primary" type="button" onclick="openMerge('${esc(g[0].id)}','${esc(g[1].id)}')">Unificar</button></div>`).join('');
+  renderPayHistory();renderPrecios();renderFinBadge(atras.length);
 }
+function savePrecios(){state.config.precios={base:String(num($('pr-base').value)||25000),personalizado:String(num($('pr-pers').value)||30000)};persist();renderFinanzas();toast('Precios guardados');}
+function renderPrecios(){const p=precios();if(document.activeElement?.id!=='pr-base')$('pr-base').value=p.base;if(document.activeElement?.id!=='pr-pers')$('pr-pers').value=p.personalizado||'';$('fin-precios-sum').textContent=`Plan ${clp(p.base)} · Personalizado ${p.personalizado?clp(p.personalizado):'sin definir'}`;}
 function renderFinBadge(n){const fb=document.querySelector('#nav [data-view=finanzas]');if(!fb)return;let b=fb.querySelector('.nbadge');if(!b){b=document.createElement('span');b.className='nbadge';fb.appendChild(b);}b.textContent=n;b.classList.toggle('hide',!n);}
 function renderPayHistory(){
   const m=$('fin-month');if(!m)return;if(!m.value)m.value=today().slice(0,7);
@@ -5374,13 +5400,16 @@ function openFinEdit(sid){
    <div class="fieldgrid two">
     <div class="field"><label>Estado</label><select id="fe-e"><option${s.estado!=='Inactivo'?' selected':''}>Activo</option><option${s.estado==='Inactivo'?' selected':''}>Inactivo</option></select></div>
     <div class="field"><label>Plan</label><select id="fe-p">${Object.keys(PLAN_MESES).map(p=>`<option${(s.plan||'Mensual')===p?' selected':''}>${p}</option>`).join('')}</select></div>
-    <div class="field"><label>Valor del plan</label><input id="fe-v" type="number" inputmode="numeric" step="500" value="${esc(s.valorPlan||'')}"></div>
+    <div class="field"><label>Valor del plan ($)</label><input id="fe-v" type="number" inputmode="numeric" step="500" value="${esc(s.valorPlan||'')}" placeholder="${precios().base} (valor general)"></div>
+    <div class="field"><label>¿Paga personalizado?</label><select id="fe-pp"><option${!hasPers(s)?' selected':''}>No</option><option${hasPers(s)?' selected':''}>Sí</option></select></div>
+    <div class="field ${hasPers(s)?'':'hide'}" id="fe-pv-f"><label>Valor del personalizado ($)</label><input id="fe-pv" type="number" inputmode="numeric" step="500" value="${esc(s.valorPersonalizado||'')}" placeholder="${precios().personalizado?precios().personalizado+' (valor general)':'Ej. 40000'}"></div>
     <div class="field"><label>Día de pago (1 al 31)</label><input id="fe-d" type="number" min="1" max="31" value="${i.dia}"><small class="small-note">${s.diaPago?'Día en que paga cada mes.':'Sugerido según su fecha de inscripción. Cámbialo si paga otro día.'}</small></div>
     <div class="field full"><label>Fecha de inicio en el gimnasio</label><input id="fe-i" type="date" value="${esc(s.fechaInicio||s.fechaRegistro||'')}"><small class="small-note">El día en que empezó a entrenar. Desde esa fecha se cuenta su primer pago.</small></div>
    </div>
-   ${!num(s.valorPlan)?'<div class="notice" style="margin-top:12px">Aparece como <b>Sin plan</b> porque falta el valor del plan. Escríbelo para que entre en los cobros y alertas.</div>':''}
+   <p class="small-note" style="margin-top:10px">Si dejas el valor del plan vacío, se usa el valor general del gimnasio (${clp(precios().base)}).</p>
    <div class="actions" style="margin-top:16px;justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary" type="button" id="fe-ok">Guardar</button></div>`);
-  $('fe-ok').onclick=()=>{s.estado=$('fe-e').value;s.plan=$('fe-p').value;s.valorPlan=$('fe-v').value;const d=parseInt($('fe-d').value,10);s.diaPago=d>=1&&d<=31?String(d):'';s.fechaInicio=$('fe-i').value;persist();closeModal();renderFinanzas();toast('Plan actualizado');};
+  $('fe-pp').onchange=()=>$('fe-pv-f').classList.toggle('hide',$('fe-pp').value!=='Sí');
+  $('fe-ok').onclick=()=>{s.estado=$('fe-e').value;s.plan=$('fe-p').value;s.valorPlan=$('fe-v').value;s.personalizado=$('fe-pp').value;s.valorPersonalizado=$('fe-pp').value==='Sí'?$('fe-pv').value:'';const d=parseInt($('fe-d').value,10);s.diaPago=d>=1&&d<=31?String(d):'';s.fechaInicio=$('fe-i').value;persist();closeModal();renderFinanzas();toast('Plan actualizado');};
 }
 function payReminder(sid){
   const s=state.students.find(x=>x.id===sid);if(!s)return;const i=finInfo(s),g=gym();
